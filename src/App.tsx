@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import { Vacancy } from "./components/Vacancy";
-import { Option } from "./components/Option";
 import { type IVacancy } from "./mocks/vacancies";
+import { Filter } from "./components/Filter";
 
 function isNotVacancies(res: IVacancy[]): res is IVacancy[] {
   return !Array.isArray(res);
 }
 
 function App() {
+  const [query, setQuery] = useState(() => {
+    const urlparams = new URLSearchParams(window.location.search);
+    return urlparams.get("search") ?? "";
+  });
   const [vacancies, setVacancies] = useState([]);
   const [params, setParams] = useState<Set<string>>(new Set());
   const [paramValues, setParamValues] = useState<Map<string, Set<string>>>(
@@ -17,7 +21,27 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/vacancies", { signal: controller.signal })
+    fetch(`/api/vacancies?search=${query}`, { signal: controller.signal })
+      .then((res) => {
+        return res.json();
+      })
+      .then((data) => {
+        if (isNotVacancies(data)) {
+          throw new Error("api data error");
+        }
+        setVacancies(data);
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        console.error(err);
+      });
+
+    return () => controller.abort();
+  }, [query]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/vacancies`, { signal: controller.signal })
       .then((res) => {
         return res.json();
       })
@@ -26,7 +50,6 @@ function App() {
           throw new Error("api data error");
         }
 
-        setVacancies(data);
         const paramsSet = new Set<string>();
         const paramsMap = new Map<string, Set<string>>();
 
@@ -34,15 +57,19 @@ function App() {
           for (const key of Object.keys(item)) {
             if (key === "id" || key === "title") continue;
             paramsSet.add(key);
-            paramsMap.set(
-              key,
-              paramsMap.get(key)?.add(item[key]) ??
-                new Set<string>().add(item[key]),
-            );
+            const existingSet = paramsMap.get(key) ?? new Set<string>();
+            existingSet.add(item[key]);
+            paramsMap.set(key, existingSet);
           }
         }
-        setParams(paramsSet);
-        setParamValues(paramsMap);
+        setParams((prev) => {
+          if (prev.size > 0) return prev;
+          return paramsSet;
+        });
+        setParamValues((prev) => {
+          if (prev.size > 0) return prev;
+          return paramsMap;
+        });
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
@@ -51,6 +78,18 @@ function App() {
 
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+
+    if (query.trim()) {
+      url.searchParams.set('search', query)
+    } else {
+      url.searchParams.delete('seatch')
+    }
+
+    window.history.replaceState({}, '', url)
+  }, [query])
 
   return (
     <>
@@ -68,6 +107,8 @@ function App() {
                   type="search"
                   placeholder="Поиск"
                   autoComplete="off"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
                 />
               </search>
             </div>
@@ -81,22 +122,10 @@ function App() {
         <main>
           <h1>Каталог</h1>
           <div className="catalog">
-            <aside className="catalog__filters" aria-label="Фильтры">
-              <div className="filters">
-                <div className="filters__items">
-                  {[...params].map((p) => (
-                    <div className="filters__item" key={p}>
-                      <Option
-                        property={p}
-                        values={paramValues.get(p) ?? new Set()}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </aside>
+            <Filter params={params} paramValues={paramValues} />
             <section className="catalog__list" aria-label="Каталог вакансий">
               <div className="items">
+                {!vacancies.length && <p>Ничего не найдено</p>}
                 {!!vacancies.length &&
                   vacancies.map((v: IVacancy) => (
                     <Vacancy vacancy={v} key={v.id} />

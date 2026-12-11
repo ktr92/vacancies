@@ -13,7 +13,7 @@ export default defineConfig({
         server.middlewares.use('/api/vacancies', async (req, res) => {
           // 1. Читаем параметры из URL (например, ?q=react)
           const url = new URL(req.url ?? '', 'http://localhost');
-          const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
+          const q = (url.searchParams.get('search') ?? '').trim().toLowerCase();
           // 2. Имитируем задержку сети (для короткого запроса дольше, для длинного быстрее)
           const delay = q.length <= 2 ? 900 : 200;
           await new Promise((r) => setTimeout(r, delay));
