@@ -82,3 +82,13 @@ body * {
   grid-template-columns: 1fr;
   gap: 6px;
 }
+
+@media (max-width: 999px) {
+  .catalog {
+    grid-template-columns: 1fr;
+    padding: 0;
+  }
+  .items {
+    grid-template-columns: 1fr;
+  }
+}

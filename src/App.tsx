@@ -1,26 +1,56 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import { Vacancy } from "./components/Vacancy";
-import { type IVacancy } from './mocks/vacancies';
+import { Option } from "./components/Option";
+import { type IVacancy } from "./mocks/vacancies";
+
+function isNotVacancies(res: IVacancy[]): res is IVacancy[] {
+  return !Array.isArray(res);
+}
 
 function App() {
   const [vacancies, setVacancies] = useState([]);
-  
+  const [params, setParams] = useState<Set<string>>(new Set());
+  const [paramValues, setParamValues] = useState<Map<string, Set<string>>>(
+    new Map(),
+  );
+
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/vacancies', {signal: controller.signal})
-      .then((res) => res.json())
-      .then((data) => setVacancies(data))
+    fetch("/api/vacancies", { signal: controller.signal })
+      .then((res) => {
+        return res.json();
+      })
+      .then((data) => {
+        if (isNotVacancies(data)) {
+          throw new Error("api data error");
+        }
+
+        setVacancies(data);
+        const paramsSet = new Set<string>();
+        const paramsMap = new Map<string, Set<string>>();
+
+        for (const item of data) {
+          for (const key of Object.keys(item)) {
+            if (key === "id" || key === "title") continue;
+            paramsSet.add(key);
+            paramsMap.set(
+              key,
+              paramsMap.get(key)?.add(item[key]) ??
+                new Set<string>().add(item[key]),
+            );
+          }
+        }
+        setParams(paramsSet);
+        setParamValues(paramsMap);
+      })
       .catch((err) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        console.error(err)
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        console.error(err);
       });
 
-      return () => controller.abort();
-  }, [])
-
-  console.log(vacancies)
-
+    return () => controller.abort();
+  }, []);
 
   return (
     <>
@@ -54,22 +84,23 @@ function App() {
             <aside className="catalog__filters" aria-label="Фильтры">
               <div className="filters">
                 <div className="filters__items">
-                  <div className="filters__item">
-                    <h2>Компания</h2>
-                    <label htmlFor="filter1_1"><input type="radio" name="filter1" value="1" id="filter1_1"/>Опыт 1</label>
-                    <label htmlFor="filter1_2"><input type="radio" name="filter1" value="2" id="filter1_2"/>Опыт 2</label>
-                  </div>
-                  <div className="filters__item">
-                    <h2>Город</h2>
-                    <label htmlFor="filter2_1"><input type="checkbox" name="filter2" value="1" id="filter2_1"/>Навык 1</label>
-                    <label htmlFor="filter2_2"><input type="checkbox" name="filter2" value="2" id="filter2_2"/>Навык 2</label>
-                  </div>
+                  {[...params].map((p) => (
+                    <div className="filters__item" key={p}>
+                      <Option
+                        property={p}
+                        values={paramValues.get(p) ?? new Set()}
+                      />
+                    </div>
+                  ))}
                 </div>
               </div>
             </aside>
             <section className="catalog__list" aria-label="Каталог вакансий">
               <div className="items">
-                {!!vacancies.length && vacancies.map((v: IVacancy) => <Vacancy vacancy={v} key={v.id}/>)}
+                {!!vacancies.length &&
+                  vacancies.map((v: IVacancy) => (
+                    <Vacancy vacancy={v} key={v.id} />
+                  ))}
               </div>
             </section>
           </div>
