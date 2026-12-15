@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "./App.css";
 import { Vacancy } from "./components/Vacancy";
 import { type IVacancy } from "./mocks/vacancies";
 import { Filter } from "./components/Filter";
+
+export type Filters = Record<string, string[]>;
 
 function isNotVacancies(res: IVacancy[]): res is IVacancy[] {
   return !Array.isArray(res);
@@ -13,15 +15,66 @@ function App() {
     const urlparams = new URLSearchParams(window.location.search);
     return urlparams.get("search") ?? "";
   });
-  const [vacancies, setVacancies] = useState([]);
+  const [selectedFilters, setSelectedFilters] = useState<Filters>(() => {
+    const urlparams = new URLSearchParams(window.location.search);
+    const filters: Filters = {};
+    urlparams.forEach((v, k) => {
+      if (k !== 'search') {
+        filters[k] = v.split(',')
+      }
+    })
+
+    return filters;
+  });
+  const [vacancies, setVacancies] = useState<IVacancy[]>([]);
   const [params, setParams] = useState<Set<string>>(new Set());
   const [paramValues, setParamValues] = useState<Map<string, Set<string>>>(
     new Map(),
   );
 
+  // Так как <Filter /> обёрнут в memo, функция handleToggleFilter должна сохранять ссылку между рендерами (useCallback):
+  const onToggleFilter = useCallback((prop: string, value: string) => {
+    setSelectedFilters((prev) => {
+      const current = prev[prop] ?? [];
+      const exists = current.includes(value);
+
+      const newvalue = exists ? current.filter(v => v !== value) : [...current, value];
+
+      return {...prev, [prop]: newvalue}
+    })
+  }, []);
+
+   useEffect(() => {
+    const url = new URL(window.location.href);
+
+    if (query.trim()) {
+      url.searchParams.set('search', query)
+    } else {
+      url.searchParams.delete('search')
+    }
+
+    if (selectedFilters) {
+      Object.entries(selectedFilters).forEach(([k, v]) => {
+        if (selectedFilters[k].length) {
+          url.searchParams.set(k, v.join(','))
+        } else {
+          url.searchParams.delete(k)
+        }
+        
+      })
+    }
+
+    window.history.replaceState({}, '', url)
+  }, [query, selectedFilters])
+
+
+
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/vacancies?search=${query}`, { signal: controller.signal })
+
+    const queryString = window.location.search;
+
+    fetch(`/api/vacancies${queryString}`, { signal: controller.signal })
       .then((res) => {
         return res.json();
       })
@@ -37,7 +90,7 @@ function App() {
       });
 
     return () => controller.abort();
-  }, [query]);
+  }, [query, selectedFilters]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,18 +132,7 @@ function App() {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    const url = new URL(window.location.href);
-
-    if (query.trim()) {
-      url.searchParams.set('search', query)
-    } else {
-      url.searchParams.delete('seatch')
-    }
-
-    window.history.replaceState({}, '', url)
-  }, [query])
-
+ 
   return (
     <>
       <div className="wrapper">
@@ -122,7 +164,7 @@ function App() {
         <main>
           <h1>Каталог</h1>
           <div className="catalog">
-            <Filter params={params} paramValues={paramValues} />
+            <Filter params={params} paramValues={paramValues} selectedFilters={selectedFilters} onToggleFilter={onToggleFilter} />
             <section className="catalog__list" aria-label="Каталог вакансий">
               <div className="items">
                 {!vacancies.length && <p>Ничего не найдено</p>}
