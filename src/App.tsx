@@ -15,7 +15,8 @@ function App() {
 
   const addToFavorites = useCatalog().addFavorite;
   const favs = useCatalog().fav;
-
+  const current = useCatalog().id;
+  
   const [query, setQuery] = useState(() => {
     const urlparams = new URLSearchParams(window.location.search);
     return urlparams.get("search") ?? "";
@@ -179,6 +180,9 @@ function App() {
                   ))}
               </div>
             </section>
+            <dialog id="details">
+              {current}
+            </dialog>
           </div>
         </main>
       </div>

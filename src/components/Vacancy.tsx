@@ -1,3 +1,4 @@
+import { useCatalog } from '../store/useCatalog';
 import type { IVacancy } from './../mocks/vacancies';
 
 interface VacancyProps {
@@ -6,6 +7,9 @@ interface VacancyProps {
 }
 
 export function Vacancy({vacancy, addToFavorites}: VacancyProps) {
+
+  const setCurrent = useCatalog().setCurrent;
+
   return (
     <>
       <article className="item">
@@ -15,7 +19,7 @@ export function Vacancy({vacancy, addToFavorites}: VacancyProps) {
           <li>{vacancy.company}</li>
         </ul>
         <button onClick={() => addToFavorites(vacancy.id)}>В избранное</button>
-        <a href={vacancy.id}>Подробнее</a>
+        <button onClick={() => setCurrent(vacancy.id)} command="show-modal" commandfor="details">Подробнее</button>
       </article>
     </>
   );
