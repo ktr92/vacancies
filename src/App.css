@@ -1,12 +1,23 @@
 @layer reset, tokens, layout, component;
 
 @layer reset {
-  body * {
+  :where(*, *::before, *::after) {
     box-sizing: border-box;
+    line-height: 1.2;
+  }
+  :where(dialog) {
+    border: none;
+  }
+  :where(button) {
+    background: none;
+    border: none;
+  }
+  :where(button, a) {
+    cursor: pointer;
   }
 }
 @layer tokens {
-  ::root {
+  :root {
     --blue: #2563eb;
   }
 }
@@ -92,6 +103,53 @@
     grid-template-columns: 1fr;
     gap: 6px;
   }
+  .detais {
+    border: none;
+    border-radius: 1rem;
+  }
+  .details__wrapper {
+    padding: 1rem;
+    display: grid;
+    gap: 1rem;
+  }
+  .details__title {
+    font-size: 2rem;
+    margin-block-end: 1rem;
+  }
+  .details__param {
+    font-size: 1rem;
+  }
+  .details__close {
+    cursor: pointer;
+    justify-self: end;
+  }
+  .item {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    grid-template-rows: auto auto 45px;
+
+    & h2 {
+      grid-column: span 2;
+    }
+    & ul {
+      grid-column: span 2;
+    }
+
+    & li {
+      margin-bottom: 0.8rem;
+    }
+
+    & button {
+      background-color: var(--blue);
+      color: #fff;
+      text-align: center;
+      padding: 0.5rem;
+      border-radius: 0.3rem;
+      display: block;
+    }
+  }
+  
   @media (width <= 999px) {
     .catalog {
       grid-template-columns: 1fr;

@@ -12,11 +12,17 @@ function isNotVacancies(res: IVacancy[]): res is IVacancy[] {
 }
 
 function App() {
+  const [vacancies, setVacancies] = useState<IVacancy[]>([]);
+  const [params, setParams] = useState<Set<string>>(new Set());
+  const [paramValues, setParamValues] = useState<Map<string, Set<string>>>(
+    new Map(),
+  );
 
   const addToFavorites = useCatalog().addFavorite;
   const favs = useCatalog().fav;
-  const current = useCatalog().id;
-  
+  const currentId = useCatalog().id;
+  const currentVacancy = vacancies.find((v) => v.id === currentId);
+
   const [query, setQuery] = useState(() => {
     const urlparams = new URLSearchParams(window.location.search);
     return urlparams.get("search") ?? "";
@@ -25,18 +31,13 @@ function App() {
     const urlparams = new URLSearchParams(window.location.search);
     const filters: Filters = {};
     urlparams.forEach((v, k) => {
-      if (k !== 'search') {
-        filters[k] = v.split(',')
+      if (k !== "search") {
+        filters[k] = v.split(",");
       }
-    })
+    });
 
     return filters;
   });
-  const [vacancies, setVacancies] = useState<IVacancy[]>([]);
-  const [params, setParams] = useState<Set<string>>(new Set());
-  const [paramValues, setParamValues] = useState<Map<string, Set<string>>>(
-    new Map(),
-  );
 
   // Так как <Filter /> обёрнут в memo, функция handleToggleFilter должна сохранять ссылку между рендерами (useCallback):
   const onToggleFilter = useCallback((prop: string, value: string) => {
@@ -44,36 +45,35 @@ function App() {
       const current = prev[prop] ?? [];
       const exists = current.includes(value);
 
-      const newvalue = exists ? current.filter(v => v !== value) : [...current, value];
+      const newvalue = exists
+        ? current.filter((v) => v !== value)
+        : [...current, value];
 
-      return {...prev, [prop]: newvalue}
-    })
+      return { ...prev, [prop]: newvalue };
+    });
   }, []);
 
-   useEffect(() => {
+  useEffect(() => {
     const url = new URL(window.location.href);
 
     if (query.trim()) {
-      url.searchParams.set('search', query)
+      url.searchParams.set("search", query);
     } else {
-      url.searchParams.delete('search')
+      url.searchParams.delete("search");
     }
 
     if (selectedFilters) {
       Object.entries(selectedFilters).forEach(([k, v]) => {
         if (selectedFilters[k].length) {
-          url.searchParams.set(k, v.join(','))
+          url.searchParams.set(k, v.join(","));
         } else {
-          url.searchParams.delete(k)
+          url.searchParams.delete(k);
         }
-        
-      })
+      });
     }
 
-    window.history.replaceState({}, '', url)
-  }, [query, selectedFilters])
-
-
+    window.history.replaceState({}, "", url);
+  }, [query, selectedFilters]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -138,7 +138,6 @@ function App() {
     return () => controller.abort();
   }, []);
 
- 
   return (
     <>
       <div className="wrapper">
@@ -162,7 +161,8 @@ function App() {
             </div>
             <div className="favorites">
               <a href="#">
-                Избранное <span className="favorites__count">{favs.length}</span>
+                Избранное{" "}
+                <span className="favorites__count">{favs.length}</span>
               </a>
             </div>
           </div>
@@ -170,19 +170,44 @@ function App() {
         <main>
           <h1>Каталог</h1>
           <div className="catalog">
-            <Filter params={params} paramValues={paramValues} selectedFilters={selectedFilters} onToggleFilter={onToggleFilter} />
+            <Filter
+              params={params}
+              paramValues={paramValues}
+              selectedFilters={selectedFilters}
+              onToggleFilter={onToggleFilter}
+            />
             <section className="catalog__list" aria-label="Каталог вакансий">
               <div className="items">
                 {!vacancies.length && <p>Ничего не найдено</p>}
                 {!!vacancies.length &&
                   vacancies.map((v: IVacancy) => (
-                    <Vacancy vacancy={v} key={v.id} addToFavorites={addToFavorites}/>
+                    <Vacancy
+                      vacancy={v}
+                      key={v.id}
+                      addToFavorites={addToFavorites}
+                    />
                   ))}
               </div>
             </section>
-            <dialog id="details">
-              {current}
-            </dialog>
+
+            {currentVacancy && (
+              <dialog id="details" className="details" closedby="any">
+                <form method="dialog">
+                  <div className="details__wrapper">
+                    <button type="submit" formNoValidate={true} aria-label="Закрыть" className="details__close">✕</button>
+                    <div className="details__title">
+                      {currentVacancy.title}
+                    </div>
+                    <div className="details__param">
+                      {currentVacancy.city}
+                    </div>
+                    <div className="details__param">
+                      {currentVacancy.company}
+                    </div>
+                  </div>
+                  </form>
+              </dialog>
+            )}
           </div>
         </main>
       </div>
