@@ -1,11 +1,11 @@
 import type { IVacancy } from './../mocks/vacancies';
 
 interface VacancyProps {
-  vacancy: IVacancy
+  vacancy: IVacancy;
+  addToFavorites: (id: string) => void
 }
 
-export function Vacancy({vacancy}: VacancyProps) {
-
+export function Vacancy({vacancy, addToFavorites}: VacancyProps) {
   return (
     <>
       <article className="item">
@@ -14,6 +14,7 @@ export function Vacancy({vacancy}: VacancyProps) {
           <li>{vacancy.city}</li>
           <li>{vacancy.company}</li>
         </ul>
+        <button onClick={() => addToFavorites(vacancy.id)}>В избранное</button>
         <a href={vacancy.id}>Подробнее</a>
       </article>
     </>

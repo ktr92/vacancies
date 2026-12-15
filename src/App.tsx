@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "./App.css";
 import { Vacancy } from "./components/Vacancy";
 import { type IVacancy } from "./mocks/vacancies";
 import { Filter } from "./components/Filter";
+import { useCatalog } from "./store/useCatalog";
 
 export type Filters = Record<string, string[]>;
 
@@ -11,6 +12,10 @@ function isNotVacancies(res: IVacancy[]): res is IVacancy[] {
 }
 
 function App() {
+
+  const addToFavorites = useCatalog().addFavorite;
+  const favs = useCatalog().fav;
+
   const [query, setQuery] = useState(() => {
     const urlparams = new URLSearchParams(window.location.search);
     return urlparams.get("search") ?? "";
@@ -156,7 +161,7 @@ function App() {
             </div>
             <div className="favorites">
               <a href="#">
-                Избранное <span className="favorites__count">0</span>
+                Избранное <span className="favorites__count">{favs.length}</span>
               </a>
             </div>
           </div>
@@ -170,7 +175,7 @@ function App() {
                 {!vacancies.length && <p>Ничего не найдено</p>}
                 {!!vacancies.length &&
                   vacancies.map((v: IVacancy) => (
-                    <Vacancy vacancy={v} key={v.id} />
+                    <Vacancy vacancy={v} key={v.id} addToFavorites={addToFavorites}/>
                   ))}
               </div>
             </section>
