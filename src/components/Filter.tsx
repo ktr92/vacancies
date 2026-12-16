@@ -6,7 +6,7 @@ interface FilterProps {
  params: Set<string>;
  paramValues: Map<string, Set<string>>;
  selectedFilters: Filters;
- onToggleFilter: (v: string) => void;
+ onToggleFilter: (p: string, v: string) => void;
 }
 
 export const Filter = memo(function filterAside({

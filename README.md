@@ -1,75 +1,47 @@
-# React + TypeScript + Vite
+Каталог вакансий
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Небольшое клиентское приложение на React + TypeScript с поиском, динамической фильтрацией по параметрам, просмотром деталей вакансии и списком избранного.
 
-Currently, two official plugins are available:
+Стек
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+• React 19 + TypeScript
+• Vite (включая локальный dev-middleware /api/vacancies для имитации REST API)
+• Zustand для общего состояния избранного и выбранной вакансии
+• Нативный CSS с @layer, CSS-переменными и семантической HTML-разметкой (<search>, <aside>, <article>, <dialog>)
 
-## React Compiler
+Запуск проекта
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+bash
+npm install
+npm run dev
+Проверка типов и сборка:
+bash
+npx tsc --noEmit && npm run build
 
-## Expanding the ESLint configuration
+Архитектурные решения и разделение состояния
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Состояние разделено по зоне ответственности, чтобы не перегружать глобальный стор:
+• URL (URLSearchParams + history.replaceState) — источник правды для строки поиска и выбранных фильтров. Значения сохраняются после перезагрузки страницы и ими можно делиться по ссылке.
+• Локальный стейт (useState) — загруженный список вакансий, доступные опции фильтров и текущее состояние экрана (loading, error, empty, success).
+• Zustand (useCatalog) — только то, что должно быть синхронизировано между разными частями интерфейса: список id избранных вакансий (с восстановлением из localStorage внутри try/catch и проверкой типа данных) и id текущей открытой карточки.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+Защита от гонок запросов
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+При каждом изменении поискового запроса или фильтров предыдущий незавершённый fetch отменяется через AbortController в функции очистки useEffect. Исключение AbortError перехватывается отдельно и не переводит экран в состояние ошибки, поэтому медленный ответ на устаревший запрос не перезаписывает актуальный список.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Как воспроизводилась и проверялась гонка
 
-```
+1. Открыть Chrome DevTools → Network и включить ограничение скорости (Slow 3G или кастомный профиль с задержкой ответа).
+2. Быстро ввести в поле поиска первый запрос (например, re) и сразу дописать продолжение (react), не дожидаясь завершения первого ответа.
+3. Проверить во вкладке Network, что первый запрос получил статус (canceled), а в интерфейсе отобразились результаты именно для второго запроса (react) без мерцания и перезаписи списка.
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Доступность и UI
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+• Модальное окно деталей реализовано на нативном элементе <dialog> с showModal(), закрытием по кнопке, Escape и клику по подложке, а также автоматическим возвратом фокуса после закрытия.
+• Настроены стили :focus-visible для навигации с клавиатуры и адаптивная сетка до 360px.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Что можно улучшить при развитии проекта
 
-```
+• Вынести слой работы с API и валидацию схемы ответа сервера в отдельный модуль src/api/.
+• Добавить debounce на ввод в строку поиска и отдельный фильтр для просмотра только избранных вакансий.
+• Покрыть логику стора и парсинг URL-фильтров юнит-тестами.

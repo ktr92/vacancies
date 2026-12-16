@@ -8,7 +8,9 @@ interface VacancyProps {
 
 export function Vacancy({vacancy, addToFavorites}: VacancyProps) {
 
-  const setCurrent = useCatalog().setCurrent;
+  const setCurrent = useCatalog((state) => state.setCurrent);
+
+  const isFavorite = useCatalog((state) => state.fav).includes(vacancy.id)
 
   return (
     <>
@@ -18,8 +20,8 @@ export function Vacancy({vacancy, addToFavorites}: VacancyProps) {
           <li>{vacancy.city}</li>
           <li>{vacancy.company}</li>
         </ul>
-        <button onClick={() => addToFavorites(vacancy.id)} className='btn'>В избранное</button>
-        <button onClick={() => setCurrent(vacancy.id)} command="show-modal" commandfor="details" className='btn'>Подробнее</button>
+        <button onClick={() => addToFavorites(vacancy.id)} className='btn'>{isFavorite ? "Удалить из избранного" : "В избранное"}</button>
+        <button onClick={() => setCurrent(vacancy.id)} className='btn'>Подробнее</button>
       </article>
     </>
   );

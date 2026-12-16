@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { Vacancy } from "./components/Vacancy";
 import { type IVacancy } from "./mocks/vacancies";
@@ -26,13 +26,14 @@ function App() {
     data: null,
     error: null,
   });
-  const addToFavorites = useCatalog().addFavorite;
-  const favs = useCatalog().fav;
-  const currentId = useCatalog().id;
-  const currentVacancy = vacancies.find((v) => v.id === currentId);
+  const [reload, setReload] = useState(0);
 
+  const addToFavorites = useCatalog((state) => state.addFavorite);
+  const favs = useCatalog((state) => state.fav);
+  const currentId = useCatalog((state) => state.id);
+  const currentVacancy = vacancies.find((v) => v.id === currentId);
+const setCurrent = useCatalog((state) => state.setCurrent);
   const [query, setQuery] = useState(() => {
-    setPageState({ data: null, error: null });
     const urlparams = new URLSearchParams(window.location.search);
     return urlparams.get("search") ?? "";
   });
@@ -48,6 +49,15 @@ function App() {
     return filters;
   });
 
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
+
+  useEffect(() => {
+    if (currentId) {
+      dialogRef.current?.showModal();
+    }
+    
+  }, [currentId])
+
   // Так как <Filter /> обёрнут в memo, функция handleToggleFilter должна сохранять ссылку между рендерами (useCallback):
   const onToggleFilter = useCallback((prop: string, value: string) => {
     setPageState({ data: null, error: null });
@@ -62,6 +72,11 @@ function App() {
       return { ...prev, [prop]: newvalue };
     });
   }, []);
+
+  const refetch = () => {
+    setReload((prev) => prev + 1);
+    setPageState({ data: null, error: null });
+  }
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -99,6 +114,9 @@ function App() {
 
     fetch(`/api/vacancies${queryString}`, { signal: controller.signal })
       .then((res) => {
+        if (!res.ok) {
+          throw new Error('api error')
+        }
         return res.json();
       })
       .then((data) => {
@@ -111,12 +129,12 @@ function App() {
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setPageState({ data: null, error: err });
+        setPageState({ data: null, error: "api data error" });
         console.error(err);
       });
 
     return () => controller.abort();
-  }, [query, selectedFilters]);
+  }, [query, selectedFilters, reload]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -158,12 +176,6 @@ function App() {
     return () => controller.abort();
   }, []);
 
-  if (pageState.error !== null)
-    return (
-      <>
-        <div className="stateCover">{pageState.error}</div>
-      </>
-    );
 
   function onSearch(value: string): void {
     setPageState({ data: null, error: null });
@@ -176,6 +188,10 @@ function App() {
     setSelectedFilters({});
   }
 
+  function resetCurrent(): void {
+    setCurrent(null)
+  }
+const isFavorite = currentVacancy ? favs.includes(currentVacancy.id) : false;
   return (
     <>
       <div className="wrapper">
@@ -199,10 +215,10 @@ function App() {
                 </search>
               </div>
               <div className="favorites">
-                <a href="#">
+               
                   Избранное{" "}
                   <span className="favorites__count">{favs.length}</span>
-                </a>
+              
               </div>
             </div>
           </div>
@@ -219,7 +235,12 @@ function App() {
               />
               <section className="catalog__list" aria-label="Каталог вакансий">
                 <div className="items">
-                  {pageState.data === null && (
+                  {pageState.error !== null && (
+                    <div className="stateCover"><p>Ошибка...</p> <button onClick={refetch} className="btn">
+                        Повторить запрос
+                      </button></div>
+                  )}
+                  {pageState.data === null && pageState.error === null && (
                     <div className="stateCover">Загрузка...</div>
                   )}
                   {!vacancies.length && pageState.data !== null && (
@@ -242,8 +263,8 @@ function App() {
                 </div>
               </section>
 
-              {currentVacancy && (
-                <dialog id="details" className="details" closedby="any">
+              
+                <dialog id="details" className="details" closedby="any" ref={dialogRef} onClose={resetCurrent}>
                   <form method="dialog">
                     <div className="details__wrapper">
                       <button
@@ -255,18 +276,21 @@ function App() {
                         ✕
                       </button>
                       <div className="details__title">
-                        {currentVacancy.title}
+                        {currentVacancy?.title}
                       </div>
                       <div className="details__param">
-                        {currentVacancy.city}
+                        {currentVacancy?.city}
                       </div>
                       <div className="details__param">
-                        {currentVacancy.company}
+                        {currentVacancy?.company}
                       </div>
+                      {currentVacancy &&   <button type="button" onClick={() => addToFavorites(currentVacancy.id)} className='btn'>{isFavorite ? "Удалить из избранного" : "В избранное"}</button>}
+                      
+
                     </div>
                   </form>
                 </dialog>
-              )}
+             
             </div>
           </div>
         </main>
