@@ -7,6 +7,11 @@ import { useCatalog } from "./store/useCatalog";
 
 export type Filters = Record<string, string[]>;
 
+interface PageState {
+  data: IVacancy[] | null;
+  error: string | null;
+}
+
 function isNotVacancies(res: IVacancy[]): res is IVacancy[] {
   return !Array.isArray(res);
 }
@@ -17,13 +22,17 @@ function App() {
   const [paramValues, setParamValues] = useState<Map<string, Set<string>>>(
     new Map(),
   );
-
+  const [pageState, setPageState] = useState<PageState>({
+    data: null,
+    error: null,
+  });
   const addToFavorites = useCatalog().addFavorite;
   const favs = useCatalog().fav;
   const currentId = useCatalog().id;
   const currentVacancy = vacancies.find((v) => v.id === currentId);
 
   const [query, setQuery] = useState(() => {
+    setPageState({ data: null, error: null });
     const urlparams = new URLSearchParams(window.location.search);
     return urlparams.get("search") ?? "";
   });
@@ -41,6 +50,7 @@ function App() {
 
   // Так как <Filter /> обёрнут в memo, функция handleToggleFilter должна сохранять ссылку между рендерами (useCallback):
   const onToggleFilter = useCallback((prop: string, value: string) => {
+    setPageState({ data: null, error: null });
     setSelectedFilters((prev) => {
       const current = prev[prop] ?? [];
       const exists = current.includes(value);
@@ -62,14 +72,21 @@ function App() {
       url.searchParams.delete("search");
     }
 
-    if (selectedFilters) {
-      Object.entries(selectedFilters).forEach(([k, v]) => {
+    const filters = Object.entries(selectedFilters);
+    if (filters.length) {
+      filters.forEach(([k, v]) => {
         if (selectedFilters[k].length) {
           url.searchParams.set(k, v.join(","));
         } else {
           url.searchParams.delete(k);
         }
       });
+    } else {
+      for (const k of [...url.searchParams.keys()]) {
+        if (k !== "search") {
+          url.searchParams.delete(k);
+        }
+      }
     }
 
     window.history.replaceState({}, "", url);
@@ -86,12 +103,15 @@ function App() {
       })
       .then((data) => {
         if (isNotVacancies(data)) {
+          setPageState({ data: null, error: "api data error" });
           throw new Error("api data error");
         }
         setVacancies(data);
+        setPageState({ data, error: null });
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
+        setPageState({ data: null, error: err });
         console.error(err);
       });
 
@@ -138,80 +158,116 @@ function App() {
     return () => controller.abort();
   }, []);
 
+  if (pageState.error !== null)
+    return (
+      <>
+        <div className="stateCover">{pageState.error}</div>
+      </>
+    );
+
+  function onSearch(value: string): void {
+    setPageState({ data: null, error: null });
+    setQuery(value);
+  }
+
+  function resetFilters(): void {
+    setPageState({ data: null, error: null });
+    setQuery("");
+    setSelectedFilters({});
+  }
+
   return (
     <>
       <div className="wrapper">
         <header className="siteheader">
           <div className="container">
-          <div className="header">
-            <div className="search">
-              <search>
-                <label htmlFor="search" hidden>
-                  Поиск
-                </label>
-                <input
-                  id="search"
-                  name="q"
-                  type="search"
-                  placeholder="Поиск"
-                  autoComplete="off"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </search>
+            <div className="header">
+              <div className="search">
+                <search>
+                  <label htmlFor="search" hidden>
+                    Поиск
+                  </label>
+                  <input
+                    id="search"
+                    name="q"
+                    type="search"
+                    placeholder="Поиск"
+                    autoComplete="off"
+                    value={query}
+                    onChange={(e) => onSearch(e.target.value)}
+                  />
+                </search>
+              </div>
+              <div className="favorites">
+                <a href="#">
+                  Избранное{" "}
+                  <span className="favorites__count">{favs.length}</span>
+                </a>
+              </div>
             </div>
-            <div className="favorites">
-              <a href="#">
-                Избранное{" "}
-                <span className="favorites__count">{favs.length}</span>
-              </a>
-            </div>
-          </div>
           </div>
         </header>
         <main>
           <div className="container">
-          <h1>Каталог</h1>
-          <div className="catalog">
-            <Filter
-              params={params}
-              paramValues={paramValues}
-              selectedFilters={selectedFilters}
-              onToggleFilter={onToggleFilter}
-            />
-            <section className="catalog__list" aria-label="Каталог вакансий">
-              <div className="items">
-                {!vacancies.length && <p>Ничего не найдено</p>}
-                {!!vacancies.length &&
-                  vacancies.map((v: IVacancy) => (
-                    <Vacancy
-                      vacancy={v}
-                      key={v.id}
-                      addToFavorites={addToFavorites}
-                    />
-                  ))}
-              </div>
-            </section>
+            <h1>Каталог</h1>
+            <div className="catalog">
+              <Filter
+                params={params}
+                paramValues={paramValues}
+                selectedFilters={selectedFilters}
+                onToggleFilter={onToggleFilter}
+              />
+              <section className="catalog__list" aria-label="Каталог вакансий">
+                <div className="items">
+                  {pageState.data === null && (
+                    <div className="stateCover">Загрузка...</div>
+                  )}
+                  {!vacancies.length && pageState.data !== null && (
+                    <div className="stateCover">
+                      <p>Ничего не найдено</p>{" "}
+                      <button onClick={resetFilters} className="btn">
+                        Сбросить фильтры
+                      </button>
+                    </div>
+                  )}
+                  {!!vacancies.length &&
+                    pageState.data !== null &&
+                    vacancies.map((v: IVacancy) => (
+                      <Vacancy
+                        vacancy={v}
+                        key={v.id}
+                        addToFavorites={addToFavorites}
+                      />
+                    ))}
+                </div>
+              </section>
 
-            {currentVacancy && (
-              <dialog id="details" className="details" closedby="any">
-                <form method="dialog">
-                  <div className="details__wrapper">
-                    <button type="submit" formNoValidate={true} aria-label="Закрыть" className="details__close">✕</button>
-                    <div className="details__title">
-                      {currentVacancy.title}
+              {currentVacancy && (
+                <dialog id="details" className="details" closedby="any">
+                  <form method="dialog">
+                    <div className="details__wrapper">
+                      <button
+                        type="submit"
+                        formNoValidate={true}
+                        aria-label="Закрыть"
+                        className="details__close"
+                      >
+                        ✕
+                      </button>
+                      <div className="details__title">
+                        {currentVacancy.title}
+                      </div>
+                      <div className="details__param">
+                        {currentVacancy.city}
+                      </div>
+                      <div className="details__param">
+                        {currentVacancy.company}
+                      </div>
                     </div>
-                    <div className="details__param">
-                      {currentVacancy.city}
-                    </div>
-                    <div className="details__param">
-                      {currentVacancy.company}
-                    </div>
-                  </div>
                   </form>
-              </dialog>
-            )}
-          </div>
+                </dialog>
+              )}
+            </div>
           </div>
         </main>
       </div>
