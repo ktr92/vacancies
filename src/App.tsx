@@ -141,7 +141,8 @@ function App() {
   return (
     <>
       <div className="wrapper">
-        <header>
+        <header className="siteheader">
+          <div className="container">
           <div className="header">
             <div className="search">
               <search>
@@ -166,8 +167,10 @@ function App() {
               </a>
             </div>
           </div>
+          </div>
         </header>
         <main>
+          <div className="container">
           <h1>Каталог</h1>
           <div className="catalog">
             <Filter
@@ -208,6 +211,7 @@ function App() {
                   </form>
               </dialog>
             )}
+          </div>
           </div>
         </main>
       </div>
